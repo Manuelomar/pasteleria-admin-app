@@ -217,24 +217,34 @@ export function EntregasModule() {
     }
   }
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (entrega: Entrega) => {
+    const stockMsg = entrega.agregadoAlStock
+      ? "Esta entrega ya fue añadida al inventario: al borrarla se descontarán automáticamente sus artículos del stock de la tienda."
+      : "Esta acción no se puede deshacer. Se eliminará la entrega programada."
+    const pagoMsg = entrega.estadoPago === "pagado" ? " Además, esta entrega figura como pagada." : ""
+
     const result = await Swal.fire({
-      title: '¿Descartar entrega?',
-      text: 'Esta acción no se puede deshacer. Se eliminará la entrega programada.',
+      title: entrega.agregadoAlStock ? '¿Borrar entrega completa?' : '¿Descartar entrega?',
+      text: `${stockMsg}${pagoMsg}`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Sí, descartar',
+      confirmButtonText: entrega.agregadoAlStock ? 'Sí, borrar entrega' : 'Sí, descartar',
       cancelButtonText: 'Cancelar',
-      confirmButtonColor: '#ef4444' // Match primary color style
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
     });
 
     if (result.isConfirmed) {
       try {
-        await api.entregas.remove(id)
-        toast.success("Entrega descartada correctamente")
+        await api.entregas.remove(entrega.id)
+        toast.success(
+          entrega.agregadoAlStock
+            ? "Entrega eliminada y stock revertido correctamente"
+            : "Entrega descartada correctamente"
+        )
         fetchEntregas(currentPage, pageSize, filtroEstado, search, proveedoresIds, selectedSucursal)
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : "Error al descartar la entrega"
+        const msg = e instanceof Error ? e.message : "Error al eliminar la entrega"
         toast.error(msg)
       }
     }
@@ -427,9 +437,22 @@ export function EntregasModule() {
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 pb-4 border-b border-border/50 gap-4">
                       <div>
                         {isAdmin && entrega.proveedor ? (
-                          <h3 className="text-lg font-semibold text-foreground">
-                            {entrega.proveedor.nombre || entrega.proveedor.name}
-                          </h3>
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="text-lg font-semibold text-foreground">
+                              {entrega.proveedor.nombre || entrega.proveedor.name}
+                            </h3>
+                            {entrega.estadoPago === "pendiente_pago" && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-6 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                                onClick={() => handleEditarItems(entrega)}
+                                title="Cambiar proveedor o modificar entrega"
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
                         ) : (
                           <h3 className="text-lg font-semibold text-foreground">
                             Entrega Programada
@@ -477,7 +500,7 @@ export function EntregasModule() {
                             onClick={() => handleEditarItems(entrega)}
                           >
                             <Pencil className="size-3" />
-                            Modificar artículos
+                            Modificar entrega
                           </Button>
                         )}
                       </div>
@@ -563,12 +586,14 @@ export function EntregasModule() {
                             Añadido al Stock
                           </div>
                         )}
-                        {!entrega.agregadoAlStock && (
-                          <Button variant="outline" className="mt-4 w-full border-red-500/50 text-red-600 hover:bg-red-500/10" onClick={() => handleDelete(entrega.id)}>
-                            <Trash2 className="size-4 mr-2" />
-                            Descartar
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          className="mt-4 w-full border-red-500/50 text-red-600 hover:bg-red-500/10"
+                          onClick={() => handleDelete(entrega)}
+                        >
+                          <Trash2 className="size-4 mr-2" />
+                          {entrega.agregadoAlStock ? "Borrar entrega" : "Descartar"}
+                        </Button>
                       </>
                     ) : (
                       <div className="flex flex-col gap-3">
@@ -613,7 +638,7 @@ export function EntregasModule() {
       <EntregaDialog 
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        onSaved={() => fetchEntregas(currentPage, pageSize, filtroEstado, search, proveedoresIds)}
+        onSaved={() => fetchEntregas(currentPage, pageSize, filtroEstado, search, proveedoresIds, selectedSucursal)}
         currentUser={currentUser}
       />
 
@@ -621,7 +646,8 @@ export function EntregasModule() {
         open={editarItemsDialogOpen}
         onOpenChange={setEditarItemsDialogOpen}
         entrega={editingEntrega}
-        onSaved={() => fetchEntregas(currentPage, pageSize, filtroEstado, search, proveedoresIds)}
+        proveedores={proveedores}
+        onSaved={() => fetchEntregas(currentPage, pageSize, filtroEstado, search, proveedoresIds, selectedSucursal)}
       />
     </div>
   )

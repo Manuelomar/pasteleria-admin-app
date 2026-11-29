@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,15 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -22,7 +30,7 @@ import {
 } from "@/components/ui/table"
 import { Trash2, Plus, Minus, AlertCircle, Package } from "lucide-react"
 import { api } from "@/services"
-import type { Entrega } from "@/types"
+import type { Entrega, Usuario } from "@/types"
 import { currency, formatDate } from "@/lib/utils"
 import Swal from "sweetalert2"
 
@@ -39,6 +47,7 @@ interface EditarEntregaItemsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   entrega: Entrega | null
+  proveedores?: Usuario[]
   onSaved?: () => void
 }
 
@@ -46,10 +55,26 @@ export function EditarEntregaItemsDialog({
   open,
   onOpenChange,
   entrega,
+  proveedores: proveedoresProp,
   onSaved,
 }: EditarEntregaItemsDialogProps) {
   const [items, setItems] = useState<EditableItem[]>([])
+  const [selectedProveedorId, setSelectedProveedorId] = useState<string>("")
+  const [localProveedores, setLocalProveedores] = useState<Usuario[]>([])
   const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    if (open && !proveedoresProp) {
+      api.usuarios
+        .getAll()
+        .then((users) => {
+          setLocalProveedores(
+            users.filter((u) => (u.rol === "proveedor" || u.isProvider) && u.activo !== false)
+          )
+        })
+        .catch(console.error)
+    }
+  }, [open, proveedoresProp])
 
   useEffect(() => {
     if (open && entrega) {
@@ -62,8 +87,27 @@ export function EditarEntregaItemsDialog({
         eliminado: false,
       }))
       setItems(initialItems)
+      setSelectedProveedorId(entrega.proveedorId || "")
     }
   }, [open, entrega])
+
+  const proveedoresList = proveedoresProp ?? localProveedores
+
+  const providerOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    proveedoresList.forEach((p) => {
+      map.set(p.id, p.nombre || p.name || p.username || "Proveedor")
+    })
+    if (entrega?.proveedorId && !map.has(entrega.proveedorId)) {
+      const fallbackName =
+        entrega.proveedor?.nombre ||
+        entrega.proveedor?.name ||
+        entrega.proveedor?.username ||
+        "Proveedor actual"
+      map.set(entrega.proveedorId, fallbackName)
+    }
+    return Array.from(map.entries()).map(([id, nombre]) => ({ id, nombre }))
+  }, [proveedoresList, entrega])
 
   const handleUpdateCantidad = (productoId: string, delta: number) => {
     setItems((prev) =>
@@ -109,18 +153,76 @@ export function EditarEntregaItemsDialog({
   const totalOriginal = Number(entrega?.totalCosto || 0)
   const diferencia = nuevoTotal - totalOriginal
 
+  const handleEliminarEntrega = async () => {
+    if (!entrega) return
+
+    const stockWarning = entrega.agregadoAlStock
+      ? `<p class="text-amber-500 font-medium mt-2">Esta entrega ya fue añadida al inventario: al borrarla se descontarán automáticamente sus artículos del stock de la tienda.</p>`
+      : ""
+    const pagoWarning =
+      entrega.estadoPago === "pagado"
+        ? `<p class="text-rose-500 font-medium mt-1">Nota: esta entrega figura actualmente como pagada.</p>`
+        : ""
+
+    const confirmResult = await Swal.fire({
+      title: "¿Borrar entrega completa?",
+      html: `<div class="text-sm text-left space-y-1"><p>Esta acción eliminará la entrega por completo y no se puede deshacer.</p>${stockWarning}${pagoWarning}</div>`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Sí, borrar entrega",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#ef4444",
+      cancelButtonColor: "#64748b",
+    })
+
+    if (!confirmResult.isConfirmed) return
+
+    setIsSaving(true)
+    try {
+      await api.entregas.remove(entrega.id)
+      Swal.fire({
+        icon: "success",
+        title: "Entrega eliminada",
+        text: entrega.agregadoAlStock
+          ? "La entrega fue eliminada y el inventario fue revertido."
+          : "La entrega fue eliminada correctamente.",
+        confirmButtonColor: "#e11d48",
+      })
+      if (onSaved) onSaved()
+      onOpenChange(false)
+    } catch (err: unknown) {
+      const errorMsg =
+        err instanceof Error ? err.message : "Error al eliminar la entrega"
+      console.error(err)
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: errorMsg,
+        confirmButtonColor: "#e11d48",
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   const handleGuardar = async () => {
     if (!entrega) return
 
     if (activeItems.length === 0) {
-      Swal.fire({
-        icon: "warning",
-        title: "Entrega vacía",
-        text: "La entrega debe contener al menos un producto. Si deseas anularla por completo, utiliza la opción 'Descartar'.",
-        confirmButtonColor: "#e11d48",
-      })
+      await handleEliminarEntrega()
       return
     }
+
+    const proveedorChanged = Boolean(
+      selectedProveedorId && selectedProveedorId !== entrega.proveedorId
+    )
+    const oldProviderName =
+      entrega.proveedor?.nombre ||
+      entrega.proveedor?.name ||
+      entrega.proveedor?.username ||
+      "Proveedor anterior"
+    const newProviderName =
+      providerOptions.find((p) => p.id === selectedProveedorId)?.nombre || "Nuevo proveedor"
 
     const quitados = items.filter((i) => i.eliminado)
     const modificados = items.filter((i) => {
@@ -129,14 +231,17 @@ export function EditarEntregaItemsDialog({
       return orig && Number(orig.cantidad) !== i.cantidad
     })
 
-    if (quitados.length === 0 && modificados.length === 0) {
+    if (quitados.length === 0 && modificados.length === 0 && !proveedorChanged) {
       onOpenChange(false)
       return
     }
 
     let detalleCambios = `<div class="text-left text-xs space-y-1 mt-2">`
+    if (proveedorChanged) {
+      detalleCambios += `<p class="font-semibold text-blue-500">Proveedor cambiado:</p><p class="pl-2">De <b>${oldProviderName}</b> a <b>${newProviderName}</b></p>`
+    }
     if (quitados.length > 0) {
-      detalleCambios += `<p class="font-semibold text-rose-500">Artículos a quitar de la entrega (${quitados.length}):</p><ul class="list-disc pl-5">`
+      detalleCambios += `<p class="font-semibold text-rose-500 mt-2">Artículos a quitar de la entrega (${quitados.length}):</p><ul class="list-disc pl-5">`
       quitados.forEach((q) => {
         detalleCambios += `<li>${q.nombre} (cant: ${q.cantidad})</li>`
       })
@@ -154,7 +259,7 @@ export function EditarEntregaItemsDialog({
 
     const confirmResult = await Swal.fire({
       title: "¿Confirmar cambios en la entrega?",
-      html: `Se actualizarán los artículos y el monto de la entrega.<br/>${detalleCambios}`,
+      html: `Se actualizarán los datos de la entrega.<br/>${detalleCambios}`,
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Sí, guardar cambios",
@@ -173,12 +278,16 @@ export function EditarEntregaItemsDialog({
         cantidad: i.cantidad,
       }))
 
-      await api.entregas.updateItems(entrega.id, payload)
+      await api.entregas.updateItems(
+        entrega.id,
+        payload,
+        proveedorChanged ? selectedProveedorId : undefined
+      )
 
       Swal.fire({
         icon: "success",
         title: "Entrega actualizada",
-        text: `Los artículos y el total fueron actualizados exitosamente. Total: ${currency(nuevoTotal)}`,
+        text: `Los cambios fueron guardados exitosamente. Total: ${currency(nuevoTotal)}`,
         confirmButtonColor: "#e11d48",
       })
 
@@ -186,7 +295,7 @@ export function EditarEntregaItemsDialog({
       onOpenChange(false)
     } catch (err: unknown) {
       const errorMsg =
-        err instanceof Error ? err.message : "Error al actualizar los artículos de la entrega"
+        err instanceof Error ? err.message : "Error al actualizar la entrega"
       console.error(err)
       Swal.fire({
         icon: "error",
@@ -205,12 +314,12 @@ export function EditarEntregaItemsDialog({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Package className="size-5 text-primary" />
-            <DialogTitle>Modificar Artículos de la Entrega</DialogTitle>
+            <DialogTitle>Modificar Entrega</DialogTitle>
           </div>
           <DialogDescription>
-            {entrega?.proveedor
-              ? `Proveedor: ${entrega.proveedor.nombre || entrega.proveedor.name} • Prevista: ${formatDate(entrega.fechaPrevista)}`
-              : "Ajusta las cantidades o retira productos que no deban pagarse."}
+            {entrega
+              ? `Prevista: ${formatDate(entrega.fechaPrevista)} • Modifica el proveedor, ajusta cantidades o borra la entrega.`
+              : "Modifica el proveedor, ajusta las cantidades o retira productos que no deban pagarse."}
           </DialogDescription>
         </DialogHeader>
 
@@ -224,6 +333,30 @@ export function EditarEntregaItemsDialog({
             </div>
           </div>
         )}
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="editar-entrega-proveedor" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Proveedor
+          </Label>
+          <Select
+            value={selectedProveedorId}
+            onValueChange={(val) => {
+              if (val) setSelectedProveedorId(val)
+            }}
+            disabled={isSaving}
+          >
+            <SelectTrigger id="editar-entrega-proveedor" className="w-full">
+              <SelectValue placeholder="Selecciona un proveedor" />
+            </SelectTrigger>
+            <SelectContent>
+              {providerOptions.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <div className="rounded-md border border-border/60 overflow-hidden">
           <Table>
@@ -351,13 +484,33 @@ export function EditarEntregaItemsDialog({
           </div>
         </div>
 
-        <DialogFooter className="mt-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancelar
+        <DialogFooter className="mt-2 flex-col-reverse sm:flex-row sm:justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-red-500/50 text-red-600 hover:bg-red-500/10 sm:mr-auto"
+            onClick={handleEliminarEntrega}
+            disabled={isSaving}
+          >
+            <Trash2 className="size-4 mr-2" />
+            Borrar entrega
           </Button>
-          <Button onClick={handleGuardar} disabled={isSaving || activeItems.length === 0}>
-            {isSaving ? "Guardando..." : "Guardar cambios"}
-          </Button>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleGuardar}
+              disabled={isSaving}
+              variant={activeItems.length === 0 ? "destructive" : "default"}
+            >
+              {isSaving
+                ? "Procesando..."
+                : activeItems.length === 0
+                  ? "Borrar entrega"
+                  : "Guardar cambios"}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

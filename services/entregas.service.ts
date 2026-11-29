@@ -33,8 +33,15 @@ export const entregasService = {
   create: (data: CreateEntregaInput): Promise<Entrega> => fetchAPI('/entregas', { method: 'POST', body: JSON.stringify(data) }),
   updateEstadoEntrega: (id: string, estado: string): Promise<Entrega> => fetchAPI(`/entregas/${id}/estado-entrega`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
   updateEstadoPago: (id: string, estado: string): Promise<Entrega> => fetchAPI(`/entregas/${id}/estado-pago`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
-  updateItems: (id: string, items: Array<{ id?: string; productoId: string; cantidad: number }>): Promise<Entrega> =>
-    fetchAPI(`/entregas/${id}/items`, { method: 'PATCH', body: JSON.stringify({ items }) }),
+  updateItems: (
+    id: string,
+    items: Array<{ id?: string; productoId: string; cantidad: number }>,
+    proveedorId?: string
+  ): Promise<Entrega> =>
+    fetchAPI(`/entregas/${id}/items`, {
+      method: 'PATCH',
+      body: JSON.stringify({ items, ...(proveedorId ? { proveedorId } : {}) }),
+    }),
   addToStock: (id: string): Promise<Entrega> => fetchAPI(`/entregas/${id}/add-to-stock`, { method: 'POST' }),
   ingresoRapido: (data: IngresoRapidoInput): Promise<IngresoRapidoResponse> =>
     fetchAPI('/entregas/ingreso-rapido', { method: 'POST', body: JSON.stringify(data) }),
