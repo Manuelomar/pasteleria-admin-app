@@ -9,6 +9,7 @@ import { EstadoCuentaModule } from "@/components/modules/estado-cuenta-module"
 import { UsuariosModule } from "@/components/modules/usuarios-module"
 import { EntregasModule } from "@/components/modules/entregas-module"
 import { ReportesModule } from "@/components/modules/reportes-module"
+import { FacturacionElectronicaModule } from "@/components/modules/facturacion-electronica-module"
 import { InventarioModule } from "@/components/modules/inventario-module"
 import { HistorialModule } from "@/components/modules/historial-module"
 import { SolicitudesBizcochoModule } from "@/components/modules/solicitudes-bizcocho-module"
@@ -36,6 +37,7 @@ export default function Page() {
       {currentModule === "inventario" && <InventarioModule />}
       {currentModule === "historial" && <HistorialModule />}
       {currentModule === "reportes" && <ReportesModule />}
+      {currentModule === "facturacion-electronica" && <FacturacionElectronicaModule />}
       {currentModule === "solicitudes-bizcocho" && <SolicitudesBizcochoModule />}
       {currentModule === "solicitudes-combo" && <SolicitudesComboModule />}
       {currentModule === "solicitudes-orden" && <SolicitudesOrdenModule />}

@@ -430,6 +430,10 @@ export function EntregasModule() {
                           <h3 className="text-lg font-semibold text-foreground">
                             {entrega.proveedor.nombre || entrega.proveedor.name}
                           </h3>
+                        ) : isAdmin ? (
+                          <h3 className="text-lg font-semibold text-foreground">
+                            Compra directa (Sin proveedor)
+                          </h3>
                         ) : (
                           <h3 className="text-lg font-semibold text-foreground">
                             Entrega Programada

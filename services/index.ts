@@ -9,6 +9,7 @@ import { reportesService } from "./reportes.service";
 import { categoriasService } from "./categorias.service";
 import { solicitudesService } from "./solicitudes.service";
 import { sucursalesService } from "./sucursales.service";
+import { electronicInvoicingService } from "./electronic-invoicing.service";
 
 export const api = {
   auth: authService,
@@ -22,6 +23,7 @@ export const api = {
   categorias: categoriasService,
   solicitudes: solicitudesService,
   sucursales: sucursalesService,
+  electronicInvoicing: electronicInvoicingService,
 };
 
 export {
@@ -36,4 +38,5 @@ export {
   categoriasService,
   solicitudesService,
   sucursalesService,
+  electronicInvoicingService,
 };

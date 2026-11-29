@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import type { Cliente } from "@/types"
 
@@ -34,6 +35,9 @@ export function ClienteDialog({
   const [telefono, setTelefono] = useState("")
   const [correo, setCorreo] = useState("")
   const [direccion, setDireccion] = useState("")
+  const [taxIdType, setTaxIdType] = useState<"RNC" | "CEDULA" | "PASAPORTE">("RNC")
+  const [taxId, setTaxId] = useState("")
+  const [businessName, setBusinessName] = useState("")
   const [nota, setNota] = useState("")
   const [activo, setActivo] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -44,6 +48,9 @@ export function ClienteDialog({
       setTelefono(cliente?.telefono ?? "")
       setCorreo(cliente?.correo ?? "")
       setDireccion(cliente?.direccion ?? "")
+      setTaxIdType(cliente?.taxIdType ?? "RNC")
+      setTaxId(cliente?.taxId ?? "")
+      setBusinessName(cliente?.businessName ?? "")
       setNota(cliente?.nota ?? "")
       setActivo(cliente?.activo ?? true)
     }
@@ -52,11 +59,15 @@ export function ClienteDialog({
   const handleSave = async () => {
     setIsSaving(true)
     try {
+      const cleanTaxId = taxId.trim()
       const data = {
         nombre,
         telefono,
         correo,
         direccion,
+        taxId: cleanTaxId || null,
+        taxIdType: cleanTaxId ? taxIdType : null,
+        businessName: businessName.trim() || null,
         nota,
         activo,
       }
@@ -104,6 +115,44 @@ export function ClienteDialog({
           <Field>
             <FieldLabel htmlFor="cli-dir">Dirección</FieldLabel>
             <Input id="cli-dir" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field>
+              <FieldLabel>Tipo doc. fiscal</FieldLabel>
+              <Select
+                value={taxIdType}
+                onValueChange={(v) => setTaxIdType((v as "RNC" | "CEDULA" | "PASAPORTE") || "RNC")}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Tipo">
+                    {taxIdType === "CEDULA" ? "Cédula" : taxIdType === "PASAPORTE" ? "Pasaporte" : "RNC"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="RNC">RNC</SelectItem>
+                  <SelectItem value="CEDULA">Cédula</SelectItem>
+                  <SelectItem value="PASAPORTE">Pasaporte</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cli-taxid">RNC / Cédula (Opcional)</FieldLabel>
+              <Input
+                id="cli-taxid"
+                placeholder="Ej: 130000000"
+                value={taxId}
+                onChange={(e) => setTaxId(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field>
+            <FieldLabel htmlFor="cli-biz">Razón Social Fiscal (Opcional)</FieldLabel>
+            <Input
+              id="cli-biz"
+              placeholder="Si difiere del nombre del cliente"
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor="cli-nota">Nota interna</FieldLabel>

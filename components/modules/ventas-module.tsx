@@ -59,6 +59,9 @@ export function VentasModule() {
   const [montoPagado, setMontoPagado] = useState("")
   const [efectivoRecibido, setEfectivoRecibido] = useState("")
   const [uberEatsTotal, setUberEatsTotal] = useState("")
+  const [ecfMode, setEcfMode] = useState<"none" | "32" | "31">("none")
+  const [buyerTaxId, setBuyerTaxId] = useState("")
+  const [buyerName, setBuyerName] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [lastVentaId, setLastVentaId] = useState<string | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -111,6 +114,17 @@ export function VentasModule() {
   useEffect(() => {
     loadClientes()
   }, [])
+
+  useEffect(() => {
+    if (clienteId === "general") {
+      return
+    }
+    const found = fetchedClientes.find((c) => c.id === clienteId)
+    if (found) {
+      setBuyerTaxId(found.taxId ?? "")
+      setBuyerName(found.businessName || found.nombre || "")
+    }
+  }, [clienteId, fetchedClientes])
 
   useEffect(() => {
     loadProductos()
@@ -332,11 +346,14 @@ export function VentasModule() {
     }, 0),
     [items, canalVenta],
   )
+  const isLocalSale = canalVenta === "local"
+  const isEcfSelected = isLocalSale && (ecfMode === "31" || ecfMode === "32")
+  const effectiveAplicarItbis = isEcfSelected || aplicarItbis
   const descMonto = Number(descuento) || 0
   const descPorcentaje = Number(descuentoPorcentaje) || 0
   const descPorcentajeMonto = (subtotal * descPorcentaje) / 100
   const descTotal = descMonto + descPorcentajeMonto
-  const imp = aplicarItbis ? (subtotal - descTotal) * 0.18 : 0
+  const imp = effectiveAplicarItbis ? (subtotal - descTotal) * 0.18 : 0
   const baseTotal = Math.max(0, subtotal - descTotal + imp)
   
   let total = baseTotal;
@@ -371,6 +388,9 @@ export function VentasModule() {
     setMetodoPago("efectivo")
     setEstadoPago("pagado")
     setClienteId("general")
+    setEcfMode("none")
+    setBuyerTaxId("")
+    setBuyerName("")
     setMobileCartOpen(false)
   }
 
@@ -420,6 +440,22 @@ export function VentasModule() {
       return
     }
 
+    const requiresBuyerTaxId =
+      isEcfSelected && (ecfMode === "31" || (ecfMode === "32" && total >= 250_000))
+    const cleanBuyerDigits = buyerTaxId.replace(/\D/g, "")
+    if (requiresBuyerTaxId && cleanBuyerDigits.length !== 9 && cleanBuyerDigits.length !== 11) {
+      toast.error(
+        ecfMode === "31"
+          ? "El e-CF Crédito Fiscal (E31) requiere RNC (9 dígitos) o Cédula (11 dígitos) del comprador."
+          : "Facturas E32 de RD$ 250,000+ requieren RNC o Cédula del comprador.",
+      )
+      return
+    }
+    if (requiresBuyerTaxId && !buyerName.trim()) {
+      toast.error("Indica el nombre o razón social del comprador para este comprobante fiscal.")
+      return
+    }
+
     const confirmacion = await Swal.fire({
       title: "¿Está seguro?",
       text: "¿Desea procesar el pago de esta venta?",
@@ -448,7 +484,7 @@ export function VentasModule() {
       })
       
       const finalSubtotal = subtotal
-      const finalImp = canalVenta === "uberEats" ? 0 : imp
+      const finalImp = isEcfSelected ? imp : (canalVenta === "uberEats" ? 0 : imp)
       const finalDescuento = canalVenta === "uberEats" ? Math.max(0, subtotal - total) : descTotal
       const finalEstadoPago = canalVenta === "local" ? estadoPago : "pagado"
       const finalPagado = finalEstadoPago === "pagado" ? total : (Number(montoPagado) || 0)
@@ -467,16 +503,30 @@ export function VentasModule() {
         estadoPago: finalEstadoPago,
         montoPagado: finalPagado,
         balance: finalBalance,
-        items: payloadItems
+        items: payloadItems,
+        emitElectronicInvoice: isEcfSelected,
+        ecfType: isEcfSelected ? ecfMode : undefined,
+        buyerTaxId: isEcfSelected && cleanBuyerDigits ? cleanBuyerDigits : undefined,
+        buyerName: isEcfSelected && buyerName.trim() ? buyerName.trim() : undefined,
       })
       
       if (res && res.data && res.data.id) {
         setLastVentaId(res.data.id)
       }
 
+      if (res?.ecfError) {
+        await Swal.fire({
+          title: "Venta Guardada · Error en e-CF",
+          text: `La venta se registró localmente, pero no se pudo firmar el e-CF: ${res.ecfError}\n\nPuedes reintentar emitir el comprobante desde Historial.`,
+          icon: "warning",
+          confirmButtonColor: "#e11d48",
+        })
+      }
+
+      const ecfNote = res?.data?.ecfNumber ? `\ne-NCF generado: ${res.data.ecfNumber}` : ""
       const printConfirm = await Swal.fire({
         title: "¡Venta Completada!",
-        text: `${res.message || "Operación realizada correctamente"}\n\n¿Desea imprimir la factura?`,
+        text: `${res.message || "Operación realizada correctamente"}${ecfNote}\n\n¿Desea imprimir la factura?`,
         icon: "success",
         showCancelButton: true,
         confirmButtonText: "Sí, imprimir",
@@ -502,7 +552,7 @@ export function VentasModule() {
   
 
 
-  const invoiceContent = (
+  const invoiceBody = (
     <div className="flex flex-col gap-4">
 
           <Field>
@@ -605,6 +655,10 @@ export function VentasModule() {
                   setCanalVenta("uberEats")
                   setMetodoPago("uberEats")
                   setEstadoPago("pagado")
+                  setEcfMode("none")
+                  setAplicarItbis(false)
+                  setBuyerTaxId("")
+                  setBuyerName("")
                 }}
               >
                 <Bike className="size-3.5 shrink-0" />
@@ -623,6 +677,10 @@ export function VentasModule() {
                   setCanalVenta("pedidosYa")
                   setMetodoPago("pedidosYa")
                   setEstadoPago("pagado")
+                  setEcfMode("none")
+                  setAplicarItbis(false)
+                  setBuyerTaxId("")
+                  setBuyerName("")
                 }}
               >
                 <Bike className="size-3.5 shrink-0" />
@@ -697,15 +755,78 @@ export function VentasModule() {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">Aplicar ITBIS (18%)</span>
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">Aplicar ITBIS (18%)</span>
+                  {isEcfSelected ? (
+                    <span className="text-[11px] text-primary">
+                      Obligatorio para {ecfMode === "31" ? "E31" : "E32"}
+                    </span>
+                  ) : null}
+                </div>
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{currency(imp)}</span>
                   <Switch
-                    checked={aplicarItbis}
-                    onCheckedChange={setAplicarItbis}
+                    checked={effectiveAplicarItbis}
+                    disabled={isEcfSelected}
+                    onCheckedChange={(checked) => {
+                      if (!isEcfSelected) {
+                        setAplicarItbis(checked)
+                      }
+                    }}
                   />
                 </div>
               </div>
+
+              {isLocalSale ? (
+                <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Comprobante Fiscal (e-CF)
+                    </span>
+                  </div>
+                  <Select
+                    value={ecfMode}
+                    onValueChange={(val) => {
+                      const nextMode: "none" | "32" | "31" =
+                        val === "31" || val === "32" ? val : "none"
+                      setEcfMode(nextMode)
+                      setAplicarItbis(nextMode !== "none")
+                    }}
+                  >
+                    <SelectTrigger className="w-full bg-background">
+                      <SelectValue placeholder="Sin comprobante">
+                        {ecfMode === "none"
+                          ? "Sin comprobante (Interna)"
+                          : ecfMode === "32"
+                            ? "E32 - Consumo Electrónica"
+                            : "E31 - Crédito Fiscal Electrónica"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sin comprobante (Interna)</SelectItem>
+                      <SelectItem value="32">E32 - Consumo Electrónica</SelectItem>
+                      <SelectItem value="31">E31 - Crédito Fiscal Electrónica</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {ecfMode === "31" || (ecfMode === "32" && total >= 250_000) ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      <Input
+                        placeholder="RNC o Cédula comprador"
+                        value={buyerTaxId}
+                        onChange={(e) => setBuyerTaxId(e.target.value)}
+                        className="bg-background"
+                      />
+                      <Input
+                        placeholder="Nombre / Razón social"
+                        value={buyerName}
+                        onChange={(e) => setBuyerName(e.target.value)}
+                        className="bg-background"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               {canalVenta !== "local" ? (
                 <>
@@ -778,33 +899,34 @@ export function VentasModule() {
               ) : null}
             </>
           ) : null}
+    </div>
+  )
 
-          <div className="flex flex-col gap-2 sticky bottom-0 bg-background/95 backdrop-blur-sm py-2 mt-auto border-t">
-            <Button onClick={guardar} disabled={isLoading || items.length === 0}>
-              <Save data-icon="inline-start" />
-              {isLoading ? "Procesando..." : "Procesar Pago"}
-            </Button>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (lastVentaId) {
-                    imprimirFactura(lastVentaId)
-                  } else {
-                    toast.error("No hay ninguna venta reciente para imprimir")
-                  }
-                }}
-              >
-                <Printer data-icon="inline-start" />
-                Imprimir
-              </Button>
-              <Button variant="outline" onClick={limpiar}>
-                <Eraser data-icon="inline-start" />
-                Limpiar
-              </Button>
-            </div>
-          </div>
-        
+  const invoiceActions = (
+    <div className="flex flex-col gap-2">
+      <Button onClick={guardar} disabled={isLoading || items.length === 0}>
+        <Save data-icon="inline-start" />
+        {isLoading ? "Procesando..." : "Procesar Pago"}
+      </Button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (lastVentaId) {
+              imprimirFactura(lastVentaId)
+            } else {
+              toast.error("No hay ninguna venta reciente para imprimir")
+            }
+          }}
+        >
+          <Printer data-icon="inline-start" />
+          Imprimir
+        </Button>
+        <Button variant="outline" onClick={limpiar}>
+          <Eraser data-icon="inline-start" />
+          Limpiar
+        </Button>
+      </div>
     </div>
   )
 
@@ -930,11 +1052,16 @@ export function VentasModule() {
       </div>
 
       {/* Columna derecha: factura */}
-      <Card className="hidden xl:block h-fit xl:sticky xl:top-20">
-        <CardHeader>
+      <Card className="hidden xl:flex xl:self-start xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] pb-0">
+        <CardHeader className="shrink-0 border-b">
           <CardTitle>Factura actual</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">{invoiceContent}</CardContent>
+        <CardContent className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {invoiceBody}
+        </CardContent>
+        <div className="shrink-0 border-t bg-card px-(--card-spacing) py-3">
+          {invoiceActions}
+        </div>
       </Card>
       <div className="fixed bottom-4 left-4 right-4 z-40 xl:hidden">
         <Sheet open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
@@ -956,7 +1083,10 @@ export function VentasModule() {
                 </Button>
               </SheetHeader>
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4" style={{ WebkitOverflowScrolling: 'touch' }}>
-                {invoiceContent}
+                {invoiceBody}
+              </div>
+              <div className="shrink-0 border-t bg-background p-4">
+                {invoiceActions}
               </div>
             </SheetContent>
         </Sheet>

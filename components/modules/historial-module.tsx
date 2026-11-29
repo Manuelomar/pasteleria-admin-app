@@ -1,7 +1,23 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { Search, History, CalendarIcon, TrendingUp, Package, ShoppingCart, ChevronDown, X, Building2 } from "lucide-react"
+import {
+  Search,
+  History,
+  CalendarIcon,
+  TrendingUp,
+  Package,
+  ShoppingCart,
+  ChevronDown,
+  X,
+  Building2,
+  FileCheck2,
+  RefreshCw,
+  Download,
+  Printer,
+  MoreHorizontal,
+  FileMinus2,
+} from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,6 +25,22 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import { Field, FieldLabel } from "@/components/ui/field"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { API_URL } from "@/services/api.config"
 import {
   Table,
   TableBody,
@@ -36,6 +68,44 @@ const ESTADO_BADGE: Record<string, { label: string; variant: "default" | "second
   pagado:    { label: "Pagado",    variant: "default"     },
   parcial:   { label: "Parcial",   variant: "secondary"   },
   pendiente: { label: "Pendiente", variant: "destructive" },
+}
+
+interface HistorialVentaRow {
+  id: string
+  fecha: string
+  factura: string
+  clienteNombre: string
+  totalItems: number
+  subtotal: number
+  descuento: number
+  impuesto: number
+  total: number
+  metodoPago: string
+  estadoPago: string
+  montoPagado: number
+  balance: number
+  isElectronicInvoice?: boolean
+  ecfType?: string | null
+  ecfNumber?: string | null
+  ecfStatus?: string | null
+  ecfStatusName?: string | null
+  ecfStatusMessage?: string | null
+  ecfSecurityCode?: string | null
+  buyerTaxId?: string | null
+  buyerName?: string | null
+}
+
+function getEcfBadge(status?: string | null, statusName?: string | null): {
+  label: string
+  variant: "default" | "secondary" | "destructive" | "outline"
+} {
+  if (status === "ACCEPTED") return { label: statusName || "Aprobado", variant: "default" }
+  if (status === "CONDITIONAL_ACCEPTED") return { label: statusName || "Aprobado Cond.", variant: "secondary" }
+  if (status === "REJECTED" || status === "FAILED" || status === "ERROR" || status === "SIGN_FAILED") {
+    return { label: statusName || status, variant: "destructive" }
+  }
+  if (status === "PENDING") return { label: statusName || "Pendiente DGII", variant: "secondary" }
+  return { label: statusName || status || "Reservado", variant: "outline" }
 }
 
 function formatFecha(fecha: string | Date) {
@@ -78,6 +148,20 @@ export function HistorialModule() {
   const [pageSize, setPageSize] = useState(20)
   const [totalItems, setTotalItems] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
+
+  // Acciones e-CF
+  const [emitTargetVenta, setEmitTargetVenta] = useState<HistorialVentaRow | null>(null)
+  const [emitEcfType, setEmitEcfType] = useState<"32" | "31">("32")
+  const [emitBuyerTaxId, setEmitBuyerTaxId] = useState("")
+  const [emitBuyerName, setEmitBuyerName] = useState("")
+  const [isEmittingEcf, setIsEmittingEcf] = useState(false)
+
+  const [creditTargetVenta, setCreditTargetVenta] = useState<HistorialVentaRow | null>(null)
+  const [cnReasonId, setCnReasonId] = useState<1 | 2 | 3 | 4>(1)
+  const [cnReasonDesc, setCnReasonDesc] = useState("ANULA COMPROBANTE")
+  const [cnCustomAmount, setCnCustomAmount] = useState("")
+  const [isIssuingCn, setIsIssuingCn] = useState(false)
+  const [syncingVentaId, setSyncingVentaId] = useState<string | null>(null)
 
   useEffect(() => {
     api.auth.getMe().then((user) => {
@@ -568,13 +652,29 @@ export function HistorialModule() {
                   <TableHead className="text-right hidden lg:table-cell">ITBIS</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead className="hidden md:table-cell">Método</TableHead>
+                  <TableHead>e-CF / DGII</TableHead>
                   <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {historial.length > 0 ? (
-                  historial.map((v, index) => {
+                  (historial as HistorialVentaRow[]).map((v, index) => {
                     const estadoInfo = ESTADO_BADGE[v.estadoPago] ?? { label: v.estadoPago, variant: "outline" as const }
+                    const ecfBadge = v.ecfNumber ? getEcfBadge(v.ecfStatus, v.ecfStatusName) : null
+                    const isPlatformSale =
+                      v.metodoPago === "uberEats" || v.metodoPago === "pedidosYa"
+                    const canEmitEcf =
+                      !isPlatformSale &&
+                      (!v.ecfNumber ||
+                        v.ecfStatus === "SIGN_FAILED" ||
+                        v.ecfStatus === "REJECTED" ||
+                        v.ecfStatus === "FAILED")
+                    const canIssueCreditNote =
+                      Boolean(v.ecfNumber) &&
+                      v.ecfType !== "34" &&
+                      (v.ecfStatus === "ACCEPTED" || v.ecfStatus === "CONDITIONAL_ACCEPTED")
+
                     return (
                       <TableRow key={v.id || index}>
                         <TableCell className="whitespace-nowrap">{v.fecha ? formatFecha(v.fecha) : "-"}</TableCell>
@@ -592,14 +692,117 @@ export function HistorialModule() {
                         <TableCell className="text-right font-bold">{currency(v.total)}</TableCell>
                         <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{METODO_LABEL[v.metodoPago] ?? v.metodoPago}</TableCell>
                         <TableCell>
+                          {v.ecfNumber && ecfBadge ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-mono text-xs font-medium">{v.ecfNumber}</span>
+                              <Badge variant={ecfBadge.variant} className="w-fit text-[10px] px-1.5 py-0">
+                                {ecfBadge.label}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Interna</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={estadoInfo.variant}>{estadoInfo.label}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button variant="ghost" size="icon">
+                                  {syncingVentaId === v.id ? (
+                                    <RefreshCw className="size-4 animate-spin" />
+                                  ) : (
+                                    <MoreHorizontal className="size-4" />
+                                  )}
+                                  <span className="sr-only">Acciones</span>
+                                </Button>
+                              }
+                            />
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => window.open(`${API_URL}/ventas/${v.id}/print`, "_blank")}
+                              >
+                                <Printer className="size-4" />
+                                Imprimir ticket
+                              </DropdownMenuItem>
+                              {canEmitEcf ? (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setEmitTargetVenta(v)
+                                    setEmitEcfType((v.ecfType === "31" ? "31" : "32"))
+                                    setEmitBuyerTaxId(v.buyerTaxId || "")
+                                    setEmitBuyerName(v.buyerName || v.clienteNombre || "")
+                                  }}
+                                >
+                                  <FileCheck2 className="size-4" />
+                                  {v.ecfNumber ? "Reintentar e-CF" : "Emitir e-CF"}
+                                </DropdownMenuItem>
+                              ) : null}
+                              {v.ecfNumber ? (
+                                <DropdownMenuItem
+                                  onClick={async () => {
+                                    setSyncingVentaId(v.id)
+                                    try {
+                                      const res = await api.electronicInvoicing.syncSaleStatus(v.id)
+                                      toast.success(`${res.ecfNumber}: ${res.dgiiStatusName || res.status}`)
+                                      loadHistorial(
+                                        desde,
+                                        hasta,
+                                        productosIds.length > 0 ? productosIds.join(",") : "all",
+                                        currentPage,
+                                        estadoPago,
+                                        pageSize,
+                                        ventaSearch,
+                                      )
+                                    } catch (err) {
+                                      toast.error(err instanceof Error ? err.message : "Error sincronizando DGII")
+                                    } finally {
+                                      setSyncingVentaId(null)
+                                    }
+                                  }}
+                                >
+                                  <RefreshCw className="size-4" />
+                                  Actualizar estado DGII
+                                </DropdownMenuItem>
+                              ) : null}
+                              {v.ecfNumber && v.ecfSecurityCode ? (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    api.electronicInvoicing
+                                      .downloadSalePdf(v.id, v.ecfNumber || v.factura, 1)
+                                      .catch((err: unknown) =>
+                                        toast.error(err instanceof Error ? err.message : "Error descargando PDF"),
+                                      )
+                                  }
+                                >
+                                  <Download className="size-4" />
+                                  Descargar PDF Histratos
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canIssueCreditNote ? (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setCreditTargetVenta(v)
+                                    setCnReasonId(1)
+                                    setCnReasonDesc("ANULA COMPROBANTE")
+                                    setCnCustomAmount("")
+                                  }}
+                                >
+                                  <FileMinus2 className="size-4" />
+                                  Emitir Nota de Crédito (E34)
+                                </DropdownMenuItem>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     )
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={9} className="h-32 text-center text-muted-foreground">
+                    <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
                       No se encontraron ventas con los filtros seleccionados.
                     </TableCell>
                   </TableRow>
@@ -629,6 +832,170 @@ export function HistorialModule() {
           </div>
         )}
       </Card>
+
+      {/* Modal Emitir e-CF */}
+      <Dialog open={Boolean(emitTargetVenta)} onOpenChange={(o) => !o && setEmitTargetVenta(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Emitir Comprobante Fiscal Electrónico</DialogTitle>
+            <DialogDescription>
+              Venta {emitTargetVenta?.factura} · Total {currency(emitTargetVenta?.total ?? 0)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Field>
+              <FieldLabel>Tipo de Comprobante</FieldLabel>
+              <Select
+                value={emitEcfType}
+                onValueChange={(val) => setEmitEcfType(val === "31" ? "31" : "32")}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Tipo">
+                    {emitEcfType === "31" ? "E31 - Crédito Fiscal Electrónica" : "E32 - Consumo Electrónica"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="32">E32 - Consumo Electrónica</SelectItem>
+                  <SelectItem value="31">E31 - Crédito Fiscal Electrónica</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel>RNC o Cédula Comprador {emitEcfType === "31" ? "(Obligatorio)" : "(Opcional)"}</FieldLabel>
+              <Input
+                placeholder="Ej: 130000000"
+                value={emitBuyerTaxId}
+                onChange={(e) => setEmitBuyerTaxId(e.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>Nombre o Razón Social</FieldLabel>
+              <Input
+                placeholder="CONSUMIDOR FINAL"
+                value={emitBuyerName}
+                onChange={(e) => setEmitBuyerName(e.target.value)}
+              />
+            </Field>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEmitTargetVenta(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={isEmittingEcf}
+              onClick={async () => {
+                if (!emitTargetVenta) return
+                setIsEmittingEcf(true)
+                try {
+                  const res = await api.electronicInvoicing.emitForSale(emitTargetVenta.id, {
+                    ecfType: emitEcfType,
+                    buyerTaxId: emitBuyerTaxId.replace(/\D/g, "") || undefined,
+                    buyerName: emitBuyerName.trim() || undefined,
+                  })
+                  toast.success(`e-CF emitido: ${res.ecfNumber}`)
+                  setEmitTargetVenta(null)
+                  loadHistorial(
+                    desde,
+                    hasta,
+                    productosIds.length > 0 ? productosIds.join(",") : "all",
+                    currentPage,
+                    estadoPago,
+                    pageSize,
+                    ventaSearch,
+                  )
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Error emitiendo e-CF")
+                } finally {
+                  setIsEmittingEcf(false)
+                }
+              }}
+            >
+              {isEmittingEcf ? "Firmando..." : "Firmar y Emitir"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Nota de Crédito E34 */}
+      <Dialog open={Boolean(creditTargetVenta)} onOpenChange={(o) => !o && setCreditTargetVenta(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Emitir Nota de Crédito Electrónica (E34)</DialogTitle>
+            <DialogDescription>
+              Afecta al comprobante {creditTargetVenta?.ecfNumber} ({currency(creditTargetVenta?.total ?? 0)})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Field>
+              <FieldLabel>Razón de Modificación DGII</FieldLabel>
+              <Select
+                value={String(cnReasonId)}
+                onValueChange={(v) => setCnReasonId((Number(v) as 1 | 2 | 3 | 4) || 1)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Razón">
+                    {cnReasonId === 1
+                      ? "1 - Anula el NCF modificado"
+                      : cnReasonId === 2
+                        ? "2 - Corrige texto del comprobante"
+                        : cnReasonId === 3
+                          ? "3 - Corrige montos del NCF modificado"
+                          : "4 - Reemplazo NCF emitido en contingencia"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 - Anula el NCF modificado</SelectItem>
+                  <SelectItem value="2">2 - Corrige texto del comprobante</SelectItem>
+                  <SelectItem value="3">3 - Corrige montos del NCF modificado</SelectItem>
+                  <SelectItem value="4">4 - Reemplazo NCF emitido en contingencia</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel>Descripción de la razón</FieldLabel>
+              <Input value={cnReasonDesc} onChange={(e) => setCnReasonDesc(e.target.value)} />
+            </Field>
+            <Field>
+              <FieldLabel>Monto personalizado (opcional, vacío = anula total)</FieldLabel>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder={String(creditTargetVenta?.total ?? "")}
+                value={cnCustomAmount}
+                onChange={(e) => setCnCustomAmount(e.target.value)}
+              />
+            </Field>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreditTargetVenta(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={isIssuingCn}
+              onClick={async () => {
+                if (!creditTargetVenta) return
+                setIsIssuingCn(true)
+                try {
+                  const parsedAmount = cnCustomAmount.trim() ? Number(cnCustomAmount) : undefined
+                  const res = await api.electronicInvoicing.issueCreditNote(creditTargetVenta.id, {
+                    modificationReasonId: cnReasonId,
+                    modificationReasonDesc: cnReasonDesc.trim() || "ANULA COMPROBANTE",
+                    customAmount: parsedAmount && parsedAmount > 0 ? parsedAmount : undefined,
+                  })
+                  toast.success(`Nota de Crédito emitida: ${res.ecfNumber}`)
+                  setCreditTargetVenta(null)
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Error emitiendo Nota de Crédito")
+                } finally {
+                  setIsIssuingCn(false)
+                }
+              }}
+            >
+              {isIssuingCn ? "Emitiendo E34..." : "Emitir Nota de Crédito"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

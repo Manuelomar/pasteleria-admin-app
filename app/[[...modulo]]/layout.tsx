@@ -21,6 +21,7 @@ const titles: Record<ModuleId, string> = {
   inventario: "Inventario de Materiales",
   historial: "Historial de Ventas",
   reportes: "Reportes",
+  "facturacion-electronica": "Facturación Electrónica (e-CF)",
   "solicitudes-bizcocho": "Solicitudes de Bizcochos",
   "solicitudes-combo": "Solicitudes de Combos",
   "solicitudes-orden": "Órdenes",

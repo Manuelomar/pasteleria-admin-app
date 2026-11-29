@@ -25,6 +25,8 @@ import { api } from "@/services"
 import { currency, type Producto, type Usuario, type Sucursal, type EstadoPagoEntrega } from "@/types"
 import { API_URL } from "@/services/api.config"
 
+const NO_PROVIDER_VALUE = "__sin_proveedor__"
+
 export interface IngresoStockDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -71,14 +73,14 @@ export function IngresoStockDialog({
           (sucursales.length > 0 ? sucursales[0].id : "")
 
         setSucursalId(initialSucursalId)
-        setProveedorId(providers.length > 0 ? providers[0].id : "")
+        setProveedorId(providers.length > 0 ? providers[0].id : NO_PROVIDER_VALUE)
         setCantidad("")
         setPrecioCosto(
           prod.precioCosto !== undefined && prod.precioCosto !== null
             ? String(prod.precioCosto)
             : ""
         )
-        setEstadoPago("pendiente_pago")
+        setEstadoPago(providers.length > 0 ? "pendiente_pago" : "pagado")
       }
     }
   }, [open, producto, productos, defaultSucursalId, currentUser, sucursales, providers])
@@ -104,13 +106,15 @@ export function IngresoStockDialog({
   const parsedCosto = parseFloat(precioCosto) || 0
   const totalCosto = parsedCantidad * parsedCosto
 
+  const isWithoutProvider = proveedorId === NO_PROVIDER_VALUE
+
   const handleSubmit = async () => {
     if (!sucursalId) {
       toast.error("Debes seleccionar una sucursal de destino")
       return
     }
     if (!proveedorId) {
-      toast.error("Debes seleccionar el proveedor que entrega la mercancía")
+      toast.error("Debes seleccionar un proveedor o elegir Sin proveedor")
       return
     }
     if (parsedCantidad <= 0) {
@@ -121,7 +125,7 @@ export function IngresoStockDialog({
     setIsSubmitting(true)
     try {
       await api.entregas.ingresoRapido({
-        proveedorId,
+        proveedorId: isWithoutProvider ? null : proveedorId,
         sucursalId,
         productoId: activeProduct.id,
         cantidad: parsedCantidad,
@@ -130,7 +134,9 @@ export function IngresoStockDialog({
       })
 
       toast.success(
-        `Se ingresaron ${parsedCantidad} unidades de "${activeProduct.nombre}" al stock y se registró la entrega correctamente.`
+        isWithoutProvider
+          ? `Se ingresaron ${parsedCantidad} unidades de "${activeProduct.nombre}" al stock (compra directa).`
+          : `Se ingresaron ${parsedCantidad} unidades de "${activeProduct.nombre}" al stock y se registró la entrega correctamente.`
       )
       if (onSuccess) onSuccess()
       onOpenChange(false)
@@ -248,11 +254,27 @@ export function IngresoStockDialog({
               <Truck className="size-3.5" />
               Proveedor
             </FieldLabel>
-            <Select value={proveedorId} onValueChange={(val) => val && setProveedorId(val)}>
+            <Select
+              value={proveedorId}
+              onValueChange={(val) => {
+                if (!val) return
+                setProveedorId(val)
+                if (val === NO_PROVIDER_VALUE) {
+                  setEstadoPago("pagado")
+                }
+              }}
+            >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Seleccionar proveedor..." />
+                <SelectValue placeholder="Seleccionar proveedor...">
+                  {proveedorId === NO_PROVIDER_VALUE
+                    ? "Sin proveedor (Compra directa)"
+                    : providers.find((p) => p.id === proveedorId)?.nombre || "Seleccionar proveedor..."}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={NO_PROVIDER_VALUE}>
+                  Sin proveedor (Compra directa)
+                </SelectItem>
                 {providers.map((prov) => (
                   <SelectItem key={prov.id} value={prov.id}>
                     {prov.nombre}

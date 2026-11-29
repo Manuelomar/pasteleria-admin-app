@@ -107,6 +107,7 @@ export function ClientesModule() {
             <TableHeader>
               <TableRow>
                 <TableHead>Nombre</TableHead>
+                <TableHead className="hidden lg:table-cell">RNC / Cédula</TableHead>
                 <TableHead className="hidden sm:table-cell">Teléfono</TableHead>
                 <TableHead className="hidden md:table-cell">Correo</TableHead>
                 <TableHead className="hidden md:table-cell">Dirección</TableHead>
@@ -122,8 +123,19 @@ export function ClientesModule() {
                   <TableCell className="font-medium text-foreground">
                     <div className="flex flex-col">
                       <span>{c.nombre}</span>
+                      {c.businessName ? (
+                        <span className="text-xs text-muted-foreground">{c.businessName}</span>
+                      ) : null}
+                      {c.taxId ? (
+                        <span className="text-xs text-muted-foreground lg:hidden">
+                          {c.taxIdType || "RNC"}: {c.taxId}
+                        </span>
+                      ) : null}
                       <span className="text-xs text-muted-foreground sm:hidden">{c.telefono}</span>
                     </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden lg:table-cell">
+                    {c.taxId ? `${c.taxIdType || "RNC"}: ${c.taxId}` : "-"}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden sm:table-cell">{c.telefono}</TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">{c.correo}</TableCell>

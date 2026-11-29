@@ -14,6 +14,7 @@ import {
   Menu,
   Truck,
   FileText,
+  FileCheck2,
   Banknote,
   Package,
   History,
@@ -41,6 +42,7 @@ export type ModuleId =
   | "entregas"
   | "inventario"
   | "reportes"
+  | "facturacion-electronica"
   | "historial"
   | "solicitudes-bizcocho"
   | "solicitudes-combo"
@@ -65,6 +67,7 @@ const modulos: NavItem[] = [
   { id: "pedidosya", label: "PedidosYa", icon: FileSpreadsheet },
   { id: "historial", label: "Historial", icon: History },
   { id: "reportes", label: "Reportes", icon: FileText },
+  { id: "facturacion-electronica", label: "Facturación e-CF", icon: FileCheck2 },
 ]
 
 const solicitudes: NavItem[] = [

@@ -28,7 +28,7 @@ export interface CreateEntregaInput {
 }
 
 export interface IngresoRapidoInput {
-  proveedorId: string
+  proveedorId?: string | null
   sucursalId: string
   productoId: string
   cantidad: number
@@ -43,8 +43,8 @@ export interface IngresoRapidoResponse {
 
 export interface Entrega {
   id: string
-  proveedorId: string
-  proveedor?: Usuario
+  proveedorId: string | null
+  proveedor?: Usuario | null
   sucursalId?: string | null
   sucursal?: Sucursal | null
   items: EntregaItem[]

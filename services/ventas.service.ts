@@ -95,7 +95,7 @@ export const ventasService = {
   getTopProductos: (page: number, pageSize: number): Promise<PaginatedResponse<{ nombre: string, productoId: string, cantidad: number, total: number }>> => 
     fetchAPI(`/ventas/top-productos?pageNumber=${page}&pageSize=${pageSize}`),
   getById: (id: string): Promise<Venta> => fetchAPI(`/ventas/${id}`).then(mapVentaToFrontend),
-  create: async (data: Partial<Venta>): Promise<{ data: Venta, message: string }> => {
+  create: async (data: Partial<Venta> & import('@/types').CreateVentaEcfOptions): Promise<{ data: Venta, message: string, ecfError?: string }> => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -110,7 +110,7 @@ export const ventasService = {
       throw new Error(`API Error: ${res.statusText}`);
     }
     const json = await res.json();
-    return { data: mapVentaToFrontend(json.data), message: json.message };
+    return { data: mapVentaToFrontend(json.data), message: json.message, ecfError: json.data?.ecfError };
   },
   update: (id: string, data: Partial<Venta>): Promise<Venta> => fetchAPI(`/ventas/${id}`, { method: 'PUT', body: JSON.stringify(data) }).then(mapVentaToFrontend),
   delete: (id: string): Promise<void> => fetchAPI(`/ventas/${id}`, { method: 'DELETE' }),

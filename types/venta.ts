@@ -30,6 +30,30 @@ export interface Venta {
   balance: number
   cajeroId?: string | null
   fecha: string
+  isElectronicInvoice?: boolean
+  ecfType?: string | null
+  ecfNumber?: string | null
+  ecfSequenceExpiresAt?: string | null
+  ecfStatus?: string | null
+  ecfStatusName?: string | null
+  ecfStatusMessage?: string | null
+  ecfSecurityCode?: string | null
+  ecfSignedAt?: string | null
+  ecfQrUrl?: string | null
+  histratosDocumentId?: number | null
+  ecfSequenceUsed?: boolean | null
+  buyerTaxId?: string | null
+  buyerName?: string | null
+  ecfError?: string
+}
+
+export interface CreateVentaEcfOptions {
+  emitElectronicInvoice?: boolean
+  ecfType?: "31" | "32"
+  buyerTaxId?: string
+  buyerName?: string
+  buyerAddress?: string
+  buyerPhone?: string
 }
 
 export interface MetricSummary {
