@@ -197,20 +197,37 @@ export function CuentasCobrarModule() {
             const res = await fetch(`${API_URL.replace('/api', '')}/api/ventas/${factura.id}/print`);
             const htmlContent = await res.text();
             
-            const element = document.createElement('div');
-            element.innerHTML = htmlContent;
-            document.body.appendChild(element);
-            
-            const opt = {
-              margin:       10,
-              filename:     `Factura-${factura.numero}.pdf`,
-              image:        { type: 'jpeg' as const, quality: 0.98 },
-              html2canvas:  { scale: 2, useCORS: true },
-              jsPDF:        { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
-            };
+            // Se renderiza en un iframe aislado para que los estilos de la factura
+            // (body/table) no afecten ni deformen la interfaz de la app.
+            const frame = document.createElement('iframe');
+            frame.style.position = 'fixed';
+            frame.style.left = '-10000px';
+            frame.style.top = '0';
+            frame.style.width = '320px';
+            frame.style.height = '1200px';
+            frame.style.border = 'none';
+            document.body.appendChild(frame);
 
-            await html2pdf().set(opt).from(element).save();
-            document.body.removeChild(element);
+            try {
+              await new Promise<void>((resolve) => {
+                frame.onload = () => resolve();
+                frame.srcdoc = htmlContent;
+              });
+              const frameBody = frame.contentDocument?.body;
+              if (!frameBody) throw new Error('No se pudo renderizar la factura');
+
+              const opt = {
+                margin:       10,
+                filename:     `Factura-${factura.numero}.pdf`,
+                image:        { type: 'jpeg' as const, quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
+              };
+
+              await html2pdf().set(opt).from(frameBody).save();
+            } finally {
+              document.body.removeChild(frame);
+            }
           }
           
           toast.success("PDFs descargados. Puedes adjuntarlos en WhatsApp.");
