@@ -32,3 +32,21 @@ export function formatDateTime(dateInput: string | Date) {
   const minutes = d.getMinutes().toString().padStart(2, '0')
   return `${day}/${month}/${year} ${hours}:${minutes}`
 }
+
+export function getProductoImageUrl(imagen?: string | null): string {
+  if (!imagen || imagen.trim() === '' || imagen === 'null' || imagen === 'undefined') {
+    return '/placeholder.svg'
+  }
+  if (
+    imagen.startsWith('http://') ||
+    imagen.startsWith('https://') ||
+    imagen.startsWith('data:') ||
+    imagen.startsWith('blob:')
+  ) {
+    return imagen
+  }
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
+  const baseUrl = apiUrl.replace(/\/api\/?$/, '')
+  return `${baseUrl}${imagen.startsWith('/') ? '' : '/'}${imagen}`
+}
+

@@ -24,6 +24,7 @@ import { toast } from "sonner"
 import { api } from "@/services"
 import { currency, type Producto, type Usuario, type Sucursal, type EstadoPagoEntrega } from "@/types"
 import { API_URL } from "@/services/api.config"
+import { getProductoImageUrl } from "@/lib/utils"
 
 export interface IngresoStockDialogProps {
   open: boolean
@@ -202,14 +203,7 @@ export function IngresoStockDialog({
     activeProduct.sucursalNombre ||
     "Sucursal asignada"
 
-  const defaultImg =
-    "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&h=300&fit=crop"
-  const imgUrl =
-    activeProduct.imagen && activeProduct.imagen.trim() !== "" && activeProduct.imagen !== "null"
-      ? activeProduct.imagen.startsWith("data:")
-        ? activeProduct.imagen
-        : API_URL.replace("/api", "") + activeProduct.imagen
-      : defaultImg
+  const imgUrl = getProductoImageUrl(activeProduct.imagen)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

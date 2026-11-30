@@ -15,6 +15,7 @@ import { Search } from "lucide-react"
 import { api } from "@/services"
 import { type Producto } from "@/types"
 import { API_URL } from "@/services/api.config"
+import { getProductoImageUrl } from "@/lib/utils"
 import { Loader } from "@/components/ui/loader"
 
 export function SelectExistingProductDialog({
@@ -97,7 +98,7 @@ export function SelectExistingProductDialog({
                 >
                   <div className="size-12 shrink-0 bg-muted rounded-md overflow-hidden">
                     <img
-                      src={(p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' && p.imagen !== 'undefined') ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) : "/placeholder.svg"}
+                      src={getProductoImageUrl(p.imagen)}
                       alt={p.nombre}
                       className="size-full object-cover"
                       onError={(e) => {

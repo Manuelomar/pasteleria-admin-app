@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TipoBadge } from '@/components/badges'
 import { API_URL } from '@/services/api.config'
+import { getProductoImageUrl } from '@/lib/utils'
 import { type CartItem } from './OrdenBuilder'
 import { Plus, Minus } from 'lucide-react'
 import Swal from 'sweetalert2'
@@ -49,9 +50,7 @@ export function OrdenProductGrid({ productos, cart, onUpdateQuantity }: OrdenPro
           <Card key={p.id} className="flex h-full flex-col overflow-hidden border-border/50 shadow-sm transition-all hover:shadow-md">
             <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted">
               <img
-                src={(p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' && p.imagen !== 'undefined') 
-                  ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) 
-                  : "/placeholder.svg"}
+                src={getProductoImageUrl(p.imagen)}
                 alt={p.nombre}
                 className={`absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-105 ${stockAgotado ? 'opacity-60 grayscale' : ''}`}
                 onError={(e) => {

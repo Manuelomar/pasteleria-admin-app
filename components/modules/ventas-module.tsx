@@ -39,7 +39,7 @@ import { AppPagination } from "@/components/ui/app-pagination"
 import { Loader } from "@/components/ui/loader"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { API_URL } from "@/services/api.config"
-import { cn } from "@/lib/utils"
+import { cn, getProductoImageUrl } from "@/lib/utils"
 
 export function VentasModule() {
   const [currentUser, setCurrentUser] = useState<Usuario | null>(null)
@@ -886,10 +886,10 @@ export function VentasModule() {
             >
               <div className="aspect-square w-full overflow-hidden bg-muted">
                 <img
-                  src={(p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' && p.imagen !== 'undefined') ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) : ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1557925923-cd4648e211a0?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1621303837174-89787a7d4729?w=400&h=300&fit=crop"][p.id.charCodeAt(0) % 4]}
+                  src={getProductoImageUrl(p.imagen)}
                   alt={p.nombre}
                   onError={(e) => {
-                    e.currentTarget.src = ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1557925923-cd4648e211a0?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1621303837174-89787a7d4729?w=400&h=300&fit=crop"][p.id.charCodeAt(0) % 4];
+                    e.currentTarget.src = "/placeholder.svg";
                   }}
                   className="size-full object-cover transition group-hover:scale-105"
                 />

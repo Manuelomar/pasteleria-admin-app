@@ -29,6 +29,8 @@ import {
 import { currency, type Producto, type Usuario, type Categoria, type Sucursal } from "@/types"
 import { api } from "@/services"
 import { API_URL } from "@/services/api.config"
+import { getProductoImageUrl } from "@/lib/utils"
+import { uploadProductoImage } from "@/services/storage.service"
 
 
 export function ProductoDialog({
@@ -145,8 +147,8 @@ export function ProductoDialog({
     try {
       let imagenUrl = producto?.imagen;
       if (file) {
-        // Comprimir y redimensionar la imagen antes de convertirla a Base64
-        const base64 = await new Promise<string>((resolve, reject) => {
+        // Redimensionar, comprimir y subir directamente a Supabase Storage
+        const uploadedUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (event) => {
             const img = new Image();
@@ -168,12 +170,23 @@ export function ProductoDialog({
               canvas.height = height;
               const ctx = canvas.getContext('2d');
               if (!ctx) {
-                resolve(event.target?.result as string); // Fallback si no hay canvas
+                reject(new Error("No se pudo inicializar canvas"));
                 return;
               }
               ctx.drawImage(img, 0, 0, width, height);
-              // Comprimir como JPEG al 70% de calidad
-              resolve(canvas.toDataURL('image/jpeg', 0.7));
+
+              canvas.toBlob(async (blob) => {
+                if (!blob) {
+                  reject(new Error("Error al procesar el archivo"));
+                  return;
+                }
+                try {
+                  const url = await uploadProductoImage(blob, 'jpg');
+                  resolve(url);
+                } catch (e) {
+                  reject(e);
+                }
+              }, 'image/jpeg', 0.8);
             };
             img.onerror = error => reject(error);
             img.src = event.target?.result as string;
@@ -181,7 +194,7 @@ export function ProductoDialog({
           reader.onerror = error => reject(error);
           reader.readAsDataURL(file);
         });
-        imagenUrl = base64;
+        imagenUrl = uploadedUrl;
       }
 
       let derivedTipo = tipo;
@@ -419,7 +432,7 @@ export function ProductoDialog({
               {(previewUrl && previewUrl.trim() !== '' && previewUrl !== 'null' && previewUrl !== 'undefined') && (
                 <div className="mt-2">
                   <img 
-                    src={previewUrl.startsWith('data:') || previewUrl.startsWith('blob:') ? previewUrl : API_URL.replace('/api', '') + previewUrl} 
+                    src={getProductoImageUrl(previewUrl)} 
                     alt="Vista previa" 
                     className="h-20 w-auto rounded object-cover border border-border" 
                   />

@@ -13,6 +13,7 @@ import { api } from "@/services"
 import { currency, type Producto, type Usuario } from "@/types"
 import { ProductoDialog } from "@/components/dialogs/producto-dialog"
 import { API_URL } from "@/services/api.config"
+import { getProductoImageUrl } from "@/lib/utils"
 import Swal from "sweetalert2"
 
 export function InventarioModule() {
@@ -191,7 +192,7 @@ export function InventarioModule() {
             <Card key={p.id} className="overflow-hidden transition-all hover:shadow-md border-border/50 bg-white group">
               <div className="relative aspect-[4/3] w-full bg-muted overflow-hidden">
                 <img
-                  src={(p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' && p.imagen !== 'undefined') ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) : "/placeholder.svg"}
+                  src={getProductoImageUrl(p.imagen)}
                   alt={p.nombre}
                   className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
                   onError={(e) => {

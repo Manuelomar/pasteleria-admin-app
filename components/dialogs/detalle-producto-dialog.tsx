@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { TipoBadge, DisponibleBadge } from "@/components/badges"
 import { currency, type Producto, type Usuario } from "@/types"
-import { cn } from "@/lib/utils"
+import { cn, getProductoImageUrl } from "@/lib/utils"
 import { API_URL } from "@/services/api.config"
 
 export function DetalleProductoDialog({
@@ -37,8 +37,11 @@ export function DetalleProductoDialog({
           {/* Imagen de producto */}
           <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg bg-muted border border-border">
             <img
-              src={producto.imagen ? (producto.imagen.startsWith('data:') ? producto.imagen : API_URL.replace('/api', '') + producto.imagen) : "/placeholder.svg"}
+              src={getProductoImageUrl(producto.imagen)}
               alt={producto.nombre}
+              onError={(e) => {
+                e.currentTarget.src = "/placeholder.svg";
+              }}
               className={cn(
                 "size-full object-cover",
                 !producto.disponible && "opacity-60 grayscale"

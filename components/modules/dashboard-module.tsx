@@ -41,6 +41,7 @@ import {
 } from "@/types"
 import { api } from "@/services"
 import { API_URL } from "@/services/api.config"
+import { getProductoImageUrl } from "@/lib/utils"
 import { Loader } from "@/components/ui/loader"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -436,7 +437,7 @@ export function DashboardModule() {
                   {i + 1}
                 </span>
                 <img
-                  src={p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) : "/placeholder.svg"}
+                  src={getProductoImageUrl(p.imagen)}
                   alt={p.nombre}
                   className="size-10 rounded-md object-cover"
                   onError={(e) => {

@@ -28,7 +28,7 @@ import { IngresoStockDialog } from "@/components/dialogs/ingreso-stock-dialog"
 import { currency, type Producto, type Tipo, type Usuario, type Sucursal } from "@/types"
 import { api } from "@/services"
 import { API_URL } from "@/services/api.config"
-import { cn } from "@/lib/utils"
+import { cn, getProductoImageUrl } from "@/lib/utils"
 import { Loader } from "@/components/ui/loader"
 import { LoadingOverlay } from "@/components/ui/loading-overlay"
 import { Folder, ArrowLeft, Copy } from "lucide-react"
@@ -526,10 +526,10 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
           <Card key={p.id} className="overflow-hidden pt-0">
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
               <img
-                src={(p.imagen && p.imagen.trim() !== '' && p.imagen !== 'null' && p.imagen !== 'undefined') ? (p.imagen.startsWith('data:') ? p.imagen : API_URL.replace('/api', '') + p.imagen) : ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1557925923-cd4648e211a0?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1621303837174-89787a7d4729?w=400&h=300&fit=crop"][p.id.charCodeAt(0) % 4]}
+                src={getProductoImageUrl(p.imagen)}
                 alt={p.nombre}
                 onError={(e) => {
-                  e.currentTarget.src = ["https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1557925923-cd4648e211a0?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?w=400&h=300&fit=crop","https://images.unsplash.com/photo-1621303837174-89787a7d4729?w=400&h=300&fit=crop"][p.id.charCodeAt(0) % 4];
+                  e.currentTarget.src = "/placeholder.svg";
                 }}
                 className={cn(
                   "size-full object-cover transition",
