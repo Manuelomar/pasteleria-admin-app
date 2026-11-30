@@ -1,7 +1,7 @@
 export interface Categoria {
     id: string;
     nombre: string;
-    tipo: 'dulce' | 'salado' | 'bebida';
+    tipo: 'dulce' | 'salado' | 'bebida' | 'combo';
     createdAt: string;
     updatedAt: string;
 }

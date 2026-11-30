@@ -6,7 +6,7 @@ export const categoriasService = {
     return fetchAPI('/categorias');
   },
 
-  create: async (data: { nombre: string; tipo: 'dulce' | 'salado' | 'bebida' }): Promise<Categoria> => {
+  create: async (data: { nombre: string; tipo: Categoria['tipo'] }): Promise<Categoria> => {
     return fetchAPI('/categorias', {
       method: 'POST',
       body: JSON.stringify(data),

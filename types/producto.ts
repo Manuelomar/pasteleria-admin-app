@@ -1,4 +1,4 @@
-export type Tipo = "dulce" | "salado" | "bebida" | "material"
+export type Tipo = "dulce" | "salado" | "bebida" | "material" | "combo"
 export type Disponibilidad = "disponible" | "no-disponible"
 
 export interface Producto {
@@ -27,4 +27,5 @@ export const tipoLabel: Record<Tipo, string> = {
   salado: "Salado",
   bebida: "Bebida",
   material: "Material",
+  combo: "Combo",
 }

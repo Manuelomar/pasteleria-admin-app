@@ -73,7 +73,7 @@ export function ProductoDialog({
   const [loadingCats, setLoadingCats] = useState(false)
   const [isCatDialogOpen, setIsCatDialogOpen] = useState(false)
   const [newCatNombre, setNewCatNombre] = useState("")
-  const [newCatTipo, setNewCatTipo] = useState<"dulce" | "salado" | "bebida">("dulce")
+  const [newCatTipo, setNewCatTipo] = useState<"dulce" | "salado" | "bebida" | "combo">("dulce")
   const [isSavingCat, setIsSavingCat] = useState(false)
 
   const fetchCategorias = async () => {
@@ -189,6 +189,7 @@ export function ProductoDialog({
         derivedTipo = "dulce";
         if (categoria === "Salados") derivedTipo = "salado";
         if (categoria === "Bebidas") derivedTipo = "bebida";
+        if (categoria === "Combos") derivedTipo = "combo";
         // Or if they selected it manually from category
         const selectedCat = categorias.find(c => c.nombre === categoria)
         if (selectedCat) derivedTipo = selectedCat.tipo
@@ -466,7 +467,7 @@ export function ProductoDialog({
           </Field>
           <Field>
             <FieldLabel>Tipo por defecto</FieldLabel>
-            <Select value={newCatTipo} onValueChange={(v) => v !== null && setNewCatTipo(v as any)}>
+            <Select value={newCatTipo} onValueChange={(v) => v !== null && setNewCatTipo(v as "dulce" | "salado" | "bebida" | "combo")}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -474,6 +475,7 @@ export function ProductoDialog({
                 <SelectItem value="dulce">Dulce</SelectItem>
                 <SelectItem value="salado">Salado</SelectItem>
                 <SelectItem value="bebida">Bebida</SelectItem>
+                <SelectItem value="combo">Combo</SelectItem>
               </SelectContent>
             </Select>
           </Field>

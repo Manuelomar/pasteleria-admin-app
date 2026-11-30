@@ -82,7 +82,7 @@ export function MenuPublicoModule() {
         currentPage,
         pageSize,
         search,
-        tipo as any,
+        tipo,
         disp,
         sucursalId || undefined
       ),
@@ -239,12 +239,13 @@ export function MenuPublicoModule() {
               {/* Categorías en pantallas grandes */}
               <div className="hidden lg:block shrink-0">
                 <ToggleGroup value={[tipo]} onValueChange={(val) => {
-                  if (val && val.length > 0) handleTipoChange(val[0] as any)
+                  if (val && val.length > 0) handleTipoChange(val[0] as "productos" | Tipo)
                 }} className="justify-start bg-background p-1 rounded-md shadow-sm border border-input">
                   <ToggleGroupItem value="productos" aria-label="Todos">Todos</ToggleGroupItem>
                   <ToggleGroupItem value="dulce" aria-label="Dulces">Dulces</ToggleGroupItem>
                   <ToggleGroupItem value="salado" aria-label="Salados">Salados</ToggleGroupItem>
                   <ToggleGroupItem value="bebida" aria-label="Bebidas">Bebidas</ToggleGroupItem>
+                  <ToggleGroupItem value="combo" aria-label="Combos">Combos</ToggleGroupItem>
                 </ToggleGroup>
               </div>
             </div>
@@ -252,12 +253,13 @@ export function MenuPublicoModule() {
             {/* Categorías en pantallas móviles */}
             <div className="lg:hidden flex overflow-x-auto pb-1">
               <ToggleGroup value={[tipo]} onValueChange={(val) => {
-                if (val && val.length > 0) handleTipoChange(val[0] as any)
+                if (val && val.length > 0) handleTipoChange(val[0] as "productos" | Tipo)
               }} className="justify-start bg-background p-1 rounded-md shadow-sm border border-input">
                 <ToggleGroupItem value="productos" aria-label="Todos">Todos</ToggleGroupItem>
                 <ToggleGroupItem value="dulce" aria-label="Dulces">Dulces</ToggleGroupItem>
                 <ToggleGroupItem value="salado" aria-label="Salados">Salados</ToggleGroupItem>
                 <ToggleGroupItem value="bebida" aria-label="Bebidas">Bebidas</ToggleGroupItem>
+                <ToggleGroupItem value="combo" aria-label="Combos">Combos</ToggleGroupItem>
               </ToggleGroup>
             </div>
           </div>

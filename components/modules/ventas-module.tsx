@@ -874,6 +874,7 @@ export function VentasModule() {
           <ToggleGroupItem value="dulce">Dulce</ToggleGroupItem>
           <ToggleGroupItem value="salado">Salado</ToggleGroupItem>
           <ToggleGroupItem value="bebida">Bebida</ToggleGroupItem>
+          <ToggleGroupItem value="combo">Combos</ToggleGroupItem>
         </ToggleGroup>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

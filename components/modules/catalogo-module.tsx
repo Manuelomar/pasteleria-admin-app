@@ -60,6 +60,7 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
   const [clonarDialogOpen, setClonarDialogOpen] = useState<boolean>(false)
   const [ingresoStockOpen, setIngresoStockOpen] = useState<boolean>(false)
   const [ingresoStockProduct, setIngresoStockProduct] = useState<Producto | null>(null)
+  const [ingresoStockModo, setIngresoStockModo] = useState<"proveedor" | "manual">("proveedor")
 
   const isSuperAdmin = currentUser?.rol === "superadmin"
   const isAdmin = isSuperAdmin || currentUser?.rol === "admin"
@@ -190,6 +191,7 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
   const handleAddStock = async (p: Producto) => {
     if (isAdmin) {
       setIngresoStockProduct(p)
+      setIngresoStockModo("manual")
       setIngresoStockOpen(true)
       return
     }
@@ -361,7 +363,8 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
                 variant="outline"
                 className="gap-2 border-emerald-500/40 text-emerald-600 hover:border-emerald-600 hover:bg-emerald-50"
                 onClick={() => {
-                  setIngresoStockProduct(items[0])
+                  setIngresoStockProduct(items.length > 0 ? items[0] : null)
+                  setIngresoStockModo("proveedor")
                   setIngresoStockOpen(true)
                 }}
               >
@@ -499,6 +502,7 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
                 <ToggleGroupItem value="dulce">Dulce</ToggleGroupItem>
                 <ToggleGroupItem value="salado">Salado</ToggleGroupItem>
                 <ToggleGroupItem value="bebida">Bebida</ToggleGroupItem>
+                <ToggleGroupItem value="combo">Combos</ToggleGroupItem>
               </ToggleGroup>
             )}
 
@@ -699,6 +703,7 @@ export function CatalogoModule({ subModule }: { subModule?: string }) {
         providers={providers}
         currentUser={currentUser}
         defaultSucursalId={isSuperAdmin && sucursalFiltro !== "todas" ? sucursalFiltro : undefined}
+        initialModo={ingresoStockModo}
         onSuccess={fetchProductos}
       />
     </div>
